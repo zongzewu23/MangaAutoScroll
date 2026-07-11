@@ -1,6 +1,5 @@
 console.log("popup.js is running...");
 
-// 1. Восстанавливаем настройки при открытии popup
 document.addEventListener("DOMContentLoaded", () => {
     chrome.storage.local.get(['scrollSpeed', 'keepSpeed'], (result) => {
         if (result.scrollSpeed !== undefined) {
@@ -47,10 +46,8 @@ if (keepSpeedCheckbox) {
     keepSpeedCheckbox.addEventListener('change', (event) => {
         const isChecked = event.target.checked;
 
-        // Сохраняем состояние чекбокса в память
         chrome.storage.local.set({ keepSpeed: isChecked });
 
-        // Отправляем сообщение напрямую (исправлена ошибка с sendMessageToActiveTab)
         chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
             chrome.tabs.sendMessage(tabs[0].id, {
                 action: "setKeepSpeed",
