@@ -3,10 +3,10 @@ let scrollSpeed = DEFAULT_SPEED;
 let keepSpeed = true;
 let isScrolling = false;
 let animationFrameId;
-let isListening = false;
-let savedPosition = null;
-let keyPressCount = 0;
-let lastToastTime = 0;
+let isListening = false; // Whether to listen to keyboard events
+let savedPosition = null; // Save the marked position
+let keyPressCount = 0; // Record the number of key presses
+let lastToastTime = 0; // Record the last toast display time
 let currentToast = null;
 
 chrome.storage.local.get(['scrollSpeed', 'keepSpeed'], (result) => {
@@ -90,6 +90,7 @@ function resetSpeedIfNeeded() {
     }
 }
 
+// Enable keyboard event listener
 function enableKeyListener() {
     if (!isListening) {
         isListening = true;
@@ -97,6 +98,7 @@ function enableKeyListener() {
     }
 }
 
+// Disable keyboard event listener
 function disableKeyListener() {
     if (isListening) {
         isListening = false;
@@ -126,6 +128,7 @@ function handleSpeedChange(delta) {
     }
 }
 
+// Handle keyboard input
 function keyControl(event) {
     if (event.key === ' ') {
         event.preventDefault();
@@ -137,13 +140,13 @@ function keyControl(event) {
             startScrolling();
             showToast("Resumed Scrolling");
         }
-    } else if (event.key === 'ArrowDown') {
+    } else if (event.key === 'ArrowDown') { // ↓ Increase speed
         event.preventDefault();
         handleSpeedChange(2);
-    } else if (event.key === 'ArrowUp') {
+    } else if (event.key === 'ArrowUp') { // ↑ Decrease speed
         event.preventDefault();
         handleSpeedChange(-2);
-    } else if (event.ctrlKey && event.key.toLowerCase() === 'm') {
+    } else if (event.ctrlKey && event.key.toLowerCase() === 'm') { // Ctrl + M to mark reading position
         let scrollHeight = document.documentElement.scrollHeight - window.innerHeight;
         if (scrollHeight > 0) {
             savedPosition = window.scrollY;
@@ -153,7 +156,7 @@ function keyControl(event) {
         } else {
             showToast("Cannot mark position (Page too short)");
         }
-    } else if (event.ctrlKey && event.key.toLowerCase() === 'b') {
+    } else if (event.ctrlKey && event.key.toLowerCase() === 'b') { // Ctrl + B to return to the marked position
         if (savedPosition !== null) {
             stopScrolling();
             resetSpeedIfNeeded();
