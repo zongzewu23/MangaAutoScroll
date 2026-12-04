@@ -3,7 +3,7 @@
   "name": "Manga Auto Scroll",
   "version": "1.0",
   "description": "Manga Auto Scroll is a simple extension that allows you to automatically scroll manga pages for a smoother reading experience.",
-  "permissions": ["activeTab","scripting"],
+  "permissions": ["activeTab","scripting","storage"],
   "host_permissions": ["http://*/*", "https://*/*"],
   "action": {
     "default_popup": "popup.html",

@@ -1,70 +1,93 @@
-let scrollSpeed = 2;
+const DEFAULT_SPEED = 2;
+let scrollSpeed = DEFAULT_SPEED;
+let keepSpeed = true;
 let isScrolling = false;
-let interval;
+let animationFrameId;
 let isListening = false; // Whether to listen to keyboard events
 let savedPosition = null; // Save the marked position
 let keyPressCount = 0; // Record the number of key presses
 let lastToastTime = 0; // Record the last toast display time
+let currentToast = null;
+
+chrome.storage.local.get(['scrollSpeed', 'keepSpeed'], (result) => {
+    if (result.scrollSpeed !== undefined) scrollSpeed = result.scrollSpeed;
+    if (result.keepSpeed !== undefined) keepSpeed = result.keepSpeed;
+});
 
 function showToast(message) {
-    let toast = document.createElement("div");
-    toast.style.position = "fixed";
-    toast.style.top = "10px"; // Display at the top right corner
-    toast.style.right = "10px";
-    toast.style.background = "rgba(0,0,0,0.85)";
-    toast.style.color = "white";
-    toast.style.padding = "10px 15px";
-    toast.style.borderRadius = "5px";
-    toast.style.zIndex = "9999";
-    toast.style.display = "flex";
-    toast.style.alignItems = "center";
-    toast.style.fontSize = "14px";
-    toast.style.boxShadow = "0px 4px 6px rgba(0,0,0,0.3)";
+    if (currentToast) currentToast.remove();
 
-    let iconURL = chrome.runtime.getURL("icons/icon.png"); 
+    let toast = document.createElement("div");
+    Object.assign(toast.style, {
+        position: "fixed", top: "10px", right: "10px",
+        background: "rgba(0,0,0,0.85)", color: "white",
+        padding: "10px 15px", borderRadius: "5px",
+        zIndex: "999999", display: "flex", alignItems: "center",
+        fontSize: "14px", boxShadow: "0px 4px 6px rgba(0,0,0,0.3)"
+    });
 
     let icon = document.createElement("img");
-    icon.src = iconURL;
-    icon.style.width = "18px";
-    icon.style.height = "18px";
-    icon.style.marginRight = "8px";
-    
+    icon.src = chrome.runtime.getURL("icons/icon.png");
+    Object.assign(icon.style, { width: "18px", height: "18px", marginRight: "8px" });
+
     let text = document.createElement("span");
     text.innerText = message;
 
-    toast.appendChild(icon);
-    toast.appendChild(text);
+    toast.append(icon, text);
     document.body.appendChild(toast);
+    currentToast = toast;
 
     setTimeout(() => {
-        toast.remove();
+        if (currentToast === toast) {
+            toast.remove();
+            currentToast = null;
+        }
     }, 2000);
 }
 
-chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-    if (message.action === "start") {
-        startScrolling();
-        enableKeyListener();
-    } else if (message.action === "stop") {
-        stopScrolling();
-        disableKeyListener();
-    } else if (message.action === "setSpeed") {
-        scrollSpeed = message.speed;
+chrome.runtime.onMessage.addListener((message) => {
+    switch (message.action) {
+        case "start":
+            startScrolling();
+            enableKeyListener();
+            break;
+        case "stop":
+            stopScrolling();
+            disableKeyListener();
+            break;
+        case "setSpeed":
+            scrollSpeed = message.speed;
+            break;
+        case "setKeepSpeed":
+            keepSpeed = message.value;
+            break;
     }
 });
+
+function scrollStep() {
+    if (isScrolling) {
+        window.scrollBy(0, scrollSpeed);
+        animationFrameId = requestAnimationFrame(scrollStep);
+    }
+}
 
 function startScrolling() {
     if (!isScrolling) {
         isScrolling = true;
-        interval = setInterval(() => {
-            window.scrollBy(0, scrollSpeed);
-        }, 16);
+        animationFrameId = requestAnimationFrame(scrollStep);
     }
 }
 
 function stopScrolling() {
     isScrolling = false;
-    clearInterval(interval);
+    cancelAnimationFrame(animationFrameId);
+}
+
+function resetSpeedIfNeeded() {
+    if (!keepSpeed) {
+        scrollSpeed = DEFAULT_SPEED;
+        chrome.storage.local.set({ scrollSpeed: scrollSpeed });
+    }
 }
 
 // Enable keyboard event listener
@@ -83,40 +106,46 @@ function disableKeyListener() {
     }
 }
 
+function handleSpeedChange(delta) {
+    if (!isScrolling) startScrolling();
+
+    scrollSpeed += delta;
+
+    if (scrollSpeed === 0) {
+        scrollSpeed += delta;
+    }
+
+    chrome.storage.local.set({ scrollSpeed: scrollSpeed });
+
+    keyPressCount++;
+
+    let currentTime = Date.now();
+    if (keyPressCount >= 10 || (currentTime - lastToastTime > 5000)) {
+        let direction = delta > 0 ? 'Speeding Up >>>' : 'Speeding Down <<<';
+        showToast(`${direction} (${scrollSpeed}px/s)`);
+        keyPressCount = 0;
+        lastToastTime = currentTime;
+    }
+}
+
 // Handle keyboard input
 function keyControl(event) {
-    let currentTime = Date.now(); 
-
-    if (event.key === ' ') { // Space key to pause/resume scrolling
+    if (event.key === ' ') {
         event.preventDefault();
         if (isScrolling) {
-            scrollSpeed = 2;
             stopScrolling();
             showToast("Stopped Scrolling");
         } else {
+            resetSpeedIfNeeded();
             startScrolling();
             showToast("Resumed Scrolling");
         }
     } else if (event.key === 'ArrowDown') { // ↓ Increase speed
-        if (!isScrolling) startScrolling(); // Restart scrolling if paused
-        scrollSpeed += 2;
-        keyPressCount++;
-
-        if (keyPressCount >= 10 || (currentTime - lastToastTime > 5000)) {
-            showToast(`Speeding Up >>> (${scrollSpeed}px/s)`);
-            keyPressCount = 0;
-            lastToastTime = currentTime;
-        }
+        event.preventDefault();
+        handleSpeedChange(2);
     } else if (event.key === 'ArrowUp') { // ↑ Decrease speed
-        if (!isScrolling) startScrolling(); // Restart scrolling if paused
-        scrollSpeed = scrollSpeed - 2; // Prevent speed from going to 0
-        keyPressCount++;
-
-        if (keyPressCount >= 10 || (currentTime - lastToastTime > 5000)) {
-            showToast(`Speeding Down <<< (${scrollSpeed}px/s)`);
-            keyPressCount = 0;
-            lastToastTime = currentTime;
-        }
+        event.preventDefault();
+        handleSpeedChange(-2);
     } else if (event.ctrlKey && event.key.toLowerCase() === 'm') { // Ctrl + M to mark reading position
         let scrollHeight = document.documentElement.scrollHeight - window.innerHeight;
         if (scrollHeight > 0) {
@@ -130,7 +159,7 @@ function keyControl(event) {
     } else if (event.ctrlKey && event.key.toLowerCase() === 'b') { // Ctrl + B to return to the marked position
         if (savedPosition !== null) {
             stopScrolling();
-            scrollSpeed = 2;
+            resetSpeedIfNeeded();
             window.scrollTo({ top: savedPosition, behavior: "smooth" });
             showToast("Returned to the marked position");
         } else {
