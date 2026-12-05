@@ -1,3 +1,7 @@
+(() => {
+if (window.__mangaAutoScrollInitialized) return;
+window.__mangaAutoScrollInitialized = true;
+
 const DEFAULT_SPEED = 2;
 let scrollSpeed = DEFAULT_SPEED;
 let keepSpeed = true;
@@ -45,7 +49,7 @@ function showToast(message) {
     }, 2000);
 }
 
-chrome.runtime.onMessage.addListener((message) => {
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     switch (message.action) {
         case "start":
             startScrolling();
@@ -62,6 +66,7 @@ chrome.runtime.onMessage.addListener((message) => {
             keepSpeed = message.value;
             break;
     }
+    sendResponse({ ok: true });
 });
 
 function scrollStep() {
@@ -167,3 +172,4 @@ function keyControl(event) {
         }
     }
 }
+})();
