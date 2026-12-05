@@ -1,31 +1,22 @@
 {
   "manifest_version": 3,
   "name": "Manga Auto Scroll",
-  "version": "1.0",
+  "version": "1.1",
   "description": "Manga Auto Scroll is a simple extension that allows you to automatically scroll manga pages for a smoother reading experience.",
+  "homepage_url": "https://zongzewu23.github.io/MangaAutoScroll/",
   "permissions": ["activeTab","scripting","storage"],
-  "host_permissions": ["http://*/*", "https://*/*"],
   "action": {
     "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/icon.png",
       "48": "icons/icon.png",
       "128": "icons/icon.png"
-    },
-  "homepage_url": "https://zongzewu23.github.io/MangaAutoScroll/",
-  "privacy_policy_url": "https://zongzewu23.github.io/MangaAutoScroll/privacy_policy.html"
-
+    }
   },
   "web_accessible_resources": [
     {
       "resources": ["icons/icon.png"],
       "matches": ["<all_urls>"]
-    }
-  ],
-  "content_scripts": [
-    {
-      "matches": ["<all_urls>"],
-      "js": ["content.js"]
     }
   ]
 }

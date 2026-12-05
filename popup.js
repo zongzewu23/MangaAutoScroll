@@ -13,22 +13,63 @@ document.addEventListener("DOMContentLoaded", () => {
 
 document.getElementById('start').addEventListener('click', () => {
     chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-        if (tabs.length === 0) {
+        const tabId = tabs[0]?.id;
+        if (tabId === undefined) {
             console.error("No active tabs found.");
             return;
         }
-        chrome.tabs.sendMessage(tabs[0].id, { action: "start" }, (response) => {
+
+        chrome.scripting.executeScript({
+            target: { tabId },
+            files: ["content.js"]
+        }, () => {
             if (chrome.runtime.lastError) {
-                console.warn("Script injection failed: ", chrome.runtime.lastError.message);
+                console.error("Script injection failed:", chrome.runtime.lastError.message);
+                return;
             }
+
+            chrome.tabs.sendMessage(tabId, { action: "start" }, () => {
+                if (chrome.runtime.lastError) {
+                    console.error("Could not start scrolling:", chrome.runtime.lastError.message);
+                }
+            });
         });
     });
 });
 
-document.getElementById('stop').addEventListener('click', () => {
+function sendMessageToActiveTab(message) {
     chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-        chrome.tabs.sendMessage(tabs[0].id, { action: "stop" });
+        const tabId = tabs[0]?.id;
+        if (tabId === undefined) return;
+
+        chrome.tabs.sendMessage(tabId, message, () => {
+            if (chrome.runtime.lastError) {
+                console.debug("No Manga Auto Scroll content script is active in this tab yet.");
+            }
+        });
     });
+}
+
+document.addEventListener('keydown', (event) => {
+    const key = event.key.toLowerCase();
+    const isSpeedControl = event.target === document.getElementById('speedControl');
+    const isArrowKey = event.key === 'ArrowDown' || event.key === 'ArrowUp';
+    const isScrollShortcut = event.key === ' ' || (isArrowKey && !isSpeedControl);
+    const isPositionShortcut = event.ctrlKey && (key === 'm' || key === 'b');
+
+    if (!isScrollShortcut && !isPositionShortcut) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+    sendMessageToActiveTab({
+        action: "keyControl",
+        key: event.key,
+        ctrlKey: event.ctrlKey
+    });
+}, true);
+
+document.getElementById('stop').addEventListener('click', () => {
+    sendMessageToActiveTab({ action: "stop" });
 });
 
 document.getElementById('speedControl').addEventListener('input', (event) => {
@@ -36,9 +77,7 @@ document.getElementById('speedControl').addEventListener('input', (event) => {
 
     chrome.storage.local.set({ scrollSpeed: speed });
 
-    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-        chrome.tabs.sendMessage(tabs[0].id, { action: "setSpeed", speed: speed });
-    });
+    sendMessageToActiveTab({ action: "setSpeed", speed: speed });
 });
 
 const keepSpeedCheckbox = document.getElementById('keepSpeed');
@@ -48,11 +87,9 @@ if (keepSpeedCheckbox) {
 
         chrome.storage.local.set({ keepSpeed: isChecked });
 
-        chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-            chrome.tabs.sendMessage(tabs[0].id, {
-                action: "setKeepSpeed",
-                value: isChecked
-            });
+        sendMessageToActiveTab({
+            action: "setKeepSpeed",
+            value: isChecked
         });
     });
 }
