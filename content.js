@@ -65,6 +65,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         case "setKeepSpeed":
             keepSpeed = message.value;
             break;
+        case "keyControl":
+            if (isListening) handleKeyControl(message.key, message.ctrlKey);
+            break;
     }
     sendResponse({ ok: true });
 });
@@ -135,8 +138,12 @@ function handleSpeedChange(delta) {
 
 // Handle keyboard input
 function keyControl(event) {
-    if (event.key === ' ') {
-        event.preventDefault();
+    handleKeyControl(event.key, event.ctrlKey, () => event.preventDefault());
+}
+
+function handleKeyControl(key, ctrlKey, preventDefault = () => {}) {
+    if (key === ' ') {
+        preventDefault();
         if (isScrolling) {
             stopScrolling();
             showToast("Stopped Scrolling");
@@ -145,13 +152,13 @@ function keyControl(event) {
             startScrolling();
             showToast("Resumed Scrolling");
         }
-    } else if (event.key === 'ArrowDown') { // ↓ Increase speed
-        event.preventDefault();
+    } else if (key === 'ArrowDown') { // ↓ Increase speed
+        preventDefault();
         handleSpeedChange(2);
-    } else if (event.key === 'ArrowUp') { // ↑ Decrease speed
-        event.preventDefault();
+    } else if (key === 'ArrowUp') { // ↑ Decrease speed
+        preventDefault();
         handleSpeedChange(-2);
-    } else if (event.ctrlKey && event.key.toLowerCase() === 'm') { // Ctrl + M to mark reading position
+    } else if (ctrlKey && key.toLowerCase() === 'm') { // Ctrl + M to mark reading position
         let scrollHeight = document.documentElement.scrollHeight - window.innerHeight;
         if (scrollHeight > 0) {
             savedPosition = window.scrollY;
@@ -161,7 +168,7 @@ function keyControl(event) {
         } else {
             showToast("Cannot mark position (Page too short)");
         }
-    } else if (event.ctrlKey && event.key.toLowerCase() === 'b') { // Ctrl + B to return to the marked position
+    } else if (ctrlKey && key.toLowerCase() === 'b') { // Ctrl + B to return to the marked position
         if (savedPosition !== null) {
             stopScrolling();
             resetSpeedIfNeeded();

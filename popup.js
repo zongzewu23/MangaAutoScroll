@@ -50,6 +50,24 @@ function sendMessageToActiveTab(message) {
     });
 }
 
+document.addEventListener('keydown', (event) => {
+    const key = event.key.toLowerCase();
+    const isSpeedControl = event.target === document.getElementById('speedControl');
+    const isArrowKey = event.key === 'ArrowDown' || event.key === 'ArrowUp';
+    const isScrollShortcut = event.key === ' ' || (isArrowKey && !isSpeedControl);
+    const isPositionShortcut = event.ctrlKey && (key === 'm' || key === 'b');
+
+    if (!isScrollShortcut && !isPositionShortcut) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+    sendMessageToActiveTab({
+        action: "keyControl",
+        key: event.key,
+        ctrlKey: event.ctrlKey
+    });
+}, true);
+
 document.getElementById('stop').addEventListener('click', () => {
     sendMessageToActiveTab({ action: "stop" });
 });
